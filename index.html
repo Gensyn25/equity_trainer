@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Equity Trainer</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#0e1621; --panel:#17212b; --panel2:#1d2b3a; --text:#e9eef3; --muted:#7d8b99;
+    --accent:#3aa0ff; --good:#37c871; --warn:#ffb02e; --bad:#ff5c5c;
+    --felt1:#1f7a4d; --felt2:#15623c; --card-bg:#fbfbf7; --card-shadow:rgba(0,0,0,.4);
+    --red:#d23b3b; --black:#1b1b1b;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  body{max-width:520px;margin:0 auto;padding:10px 12px 28px;min-height:100vh}
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+  .title{font-size:17px;font-weight:700;letter-spacing:.2px}
+  .title small{color:var(--muted);font-weight:500;font-size:11px;display:block;margin-top:1px}
+  .tb-btns{display:flex;gap:6px}
+  .chip{background:var(--panel);border:1px solid #2a3a4a;color:var(--text);border-radius:20px;
+    padding:6px 11px;font-size:12px;font-weight:600;cursor:pointer;user-select:none}
+  .chip.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+  /* stats strip */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px}
+  .stat{background:var(--panel);border-radius:12px;padding:8px 4px;text-align:center}
+  .stat b{display:block;font-size:18px;line-height:1.1}
+  .stat span{display:block;font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.3px}
+
+  /* table */
+  .table{background:radial-gradient(ellipse at 50% 38%,var(--felt1),var(--felt2));
+    border:6px solid #0c3d26;border-radius:90px/56px;padding:16px 12px;margin-bottom:12px;
+    box-shadow:inset 0 2px 14px rgba(0,0,0,.35)}
+  .seat-label{text-align:center;font-size:11px;color:#cfe9da;font-weight:600;letter-spacing:.4px;
+    text-transform:uppercase;margin:2px 0 6px}
+  .hand{display:flex;justify-content:center;gap:7px}
+  .board{display:flex;justify-content:center;gap:7px;margin:14px 0}
+  .board .slot{width:46px;height:64px;border-radius:7px;border:1px dashed rgba(255,255,255,.22)}
+  .eqtag{text-align:center;font-size:13px;font-weight:700;margin-top:6px;height:18px;color:#eafff3}
+  .eqtag.hero{color:#bfe6ff}
+
+  /* card */
+  .card{width:46px;height:64px;background:var(--card-bg);border-radius:7px;position:relative;
+    box-shadow:0 2px 5px var(--card-shadow);font-family:"Segoe UI",Arial,sans-serif;flex:0 0 auto}
+  .card .r{position:absolute;top:3px;left:5px;font-size:18px;font-weight:800;line-height:1}
+  .card .s{position:absolute;bottom:2px;right:4px;font-size:22px;line-height:1}
+  .card.lg{width:54px;height:74px}
+  .card.red{color:var(--red)} .card.black{color:var(--black)}
+
+  /* answer area */
+  .panel{background:var(--panel);border-radius:14px;padding:14px;margin-bottom:10px}
+  .q{font-size:14px;font-weight:600;text-align:center;margin-bottom:4px}
+  .bigval{font-size:40px;font-weight:800;text-align:center;line-height:1;margin:6px 0 12px;color:var(--accent)}
+  input[type=range]{width:100%;-webkit-appearance:none;height:6px;border-radius:6px;
+    background:linear-gradient(90deg,var(--bad),var(--warn),var(--good));outline:none;margin:6px 0 4px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+    background:#fff;border:3px solid var(--accent);cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .scale{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-bottom:10px}
+  .btn{width:100%;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;
+    cursor:pointer;color:#fff;background:var(--accent)}
+  .btn.alt{background:var(--panel2);border:1px solid #2a3a4a}
+  .btn:active{transform:translateY(1px)}
+  .presets{display:flex;gap:6px;margin-bottom:10px}
+  .presets button{flex:1;background:var(--panel2);border:1px solid #2a3a4a;color:var(--text);
+    border-radius:9px;padding:8px 0;font-size:13px;font-weight:600;cursor:pointer}
+
+  /* result */
+  .result{text-align:center}
+  .verdict{font-size:20px;font-weight:800;margin-bottom:8px}
+  .rrow{display:flex;justify-content:space-around;margin:10px 0}
+  .rrow div{font-size:12px;color:var(--muted)}
+  .rrow b{display:block;font-size:22px;color:var(--text);margin-top:2px}
+  .errpill{display:inline-block;padding:4px 12px;border-radius:20px;font-size:13px;font-weight:700;margin-bottom:6px}
+
+  /* settings */
+  .settings{background:var(--panel);border-radius:14px;padding:14px;margin-bottom:10px;display:none}
+  .settings.open{display:block}
+  .srow{display:flex;align-items:center;justify-content:space-between;margin:10px 0;font-size:13px}
+  .seg{display:flex;gap:0;background:var(--panel2);border-radius:9px;overflow:hidden;border:1px solid #2a3a4a}
+  .seg button{background:none;border:none;color:var(--muted);padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer}
+  .seg button.active{background:var(--accent);color:#fff}
+  .muted{color:var(--muted);font-size:11px;text-align:center;margin-top:4px}
+  .hidden{display:none !important}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #ffffff55;border-top-color:#fff;
+    border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="title">♠ Equity Trainer <small id="modeLabel"></small></div>
+    <div class="tb-btns">
+      <div class="chip" id="langBtn">RU</div>
+      <div class="chip" id="setBtn">⚙</div>
+    </div>
+  </div>
+
+  <div class="settings" id="settings">
+    <div class="srow"><span data-i="s_mode"></span>
+      <div class="seg" id="segMode">
+        <button data-v="bank"  data-i="s_bank"></button>
+        <button data-v="rand"  data-i="s_rand"></button>
+        <button data-v="mix"   data-i="s_mix"></button>
+      </div>
+    </div>
+    <div class="srow"><span data-i="s_streets"></span>
+      <div class="seg" id="segStreet">
+        <button data-v="all"     data-i="s_all"></button>
+        <button data-v="preflop" data-i="s_pre"></button>
+        <button data-v="flop"    data-i="s_flop"></button>
+        <button data-v="turn"    data-i="s_turn"></button>
+      </div>
+    </div>
+    <div class="srow"><span data-i="s_tol"></span>
+      <div class="seg" id="segTol">
+        <button data-v="3">±3%</button>
+        <button data-v="5">±5%</button>
+        <button data-v="8">±8%</button>
+      </div>
+    </div>
+    <div class="muted" id="poolInfo"></div>
+    <button class="btn alt" id="resetStats" style="margin-top:10px" data-i="s_reset"></button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><b id="stHands">0</b><span data-i="st_hands"></span></div>
+    <div class="stat"><b id="stAcc">—</b><span data-i="st_acc"></span></div>
+    <div class="stat"><b id="stErr">—</b><span data-i="st_err"></span></div>
+    <div class="stat"><b id="stStreak">0</b><span data-i="st_streak"></span></div>
+  </div>
+
+  <div class="table">
+    <div class="seat-label" data-i="villain"></div>
+    <div class="hand" id="villainHand"></div>
+    <div class="eqtag" id="villainEq"></div>
+    <div class="board" id="board"></div>
+    <div class="eqtag hero" id="heroEq"></div>
+    <div class="hand" id="heroHand"></div>
+    <div class="seat-label" data-i="hero"></div>
+  </div>
+
+  <!-- ASK -->
+  <div class="panel" id="askPanel">
+    <div class="q" data-i="q_hero"></div>
+    <div class="bigval"><span id="guessVal">50</span>%</div>
+    <input type="range" id="slider" min="0" max="100" value="50">
+    <div class="scale"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+    <div class="presets" id="presets"></div>
+    <button class="btn" id="checkBtn" data-i="check"></button>
+  </div>
+
+  <!-- RESULT -->
+  <div class="panel result hidden" id="resultPanel">
+    <div class="verdict" id="verdict"></div>
+    <div class="errpill" id="errPill"></div>
+    <div class="rrow">
+      <div><span data-i="r_yours"></span><b id="rYours"></b></div>
+      <div><span data-i="r_actual"></span><b id="rActual"></b></div>
+    </div>
+    <button class="btn" id="nextBtn" data-i="next"></button>
+  </div>
+
+  <div class="muted" id="srcNote"></div>
+
+<script src="scenarios.js"></script>
+<script>
+/* ---------------- Telegram ---------------- */
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if(tg){ try{ tg.ready(); tg.expand(); }catch(e){} }
+function haptic(type){ try{ tg && tg.HapticFeedback && tg.HapticFeedback.notificationOccurred(type); }catch(e){} }
+
+/* ---------------- i18n ---------------- */
+const I18N = {
+  ru:{ s_mode:"Режим", s_bank:"База", s_rand:"Случайн.", s_mix:"Микс",
+    s_streets:"Улицы", s_all:"Все", s_pre:"Префл", s_flop:"Флоп", s_turn:"Тёрн",
+    s_tol:"Точность", s_reset:"Сбросить статистику",
+    st_hands:"Раздач", st_acc:"Точно", st_err:"Ср. ошибка", st_streak:"Серия",
+    villain:"Оппонент", hero:"Герой (вы)",
+    q_hero:"Какое эквити у руки героя?", check:"Проверить", next:"Дальше →",
+    r_yours:"Ваш ответ", r_actual:"Точное",
+    v_perfect:"В точку! 🎯", v_great:"Отлично!", v_good:"Близко", v_miss:"Мимо",
+    src_bank:"спот из базы реальных раздач", src_rand:"случайная раздача (расчёт перебором)",
+    computing:"Считаю эквити…", mode_bank:"· база", mode_rand:"· случайные", mode_mix:"· микс" },
+  en:{ s_mode:"Mode", s_bank:"Bank", s_rand:"Random", s_mix:"Mix",
+    s_streets:"Streets", s_all:"All", s_pre:"Pre", s_flop:"Flop", s_turn:"Turn",
+    s_tol:"Tolerance", s_reset:"Reset stats",
+    st_hands:"Hands", st_acc:"Accuracy", st_err:"Avg error", st_streak:"Streak",
+    villain:"Opponent", hero:"Hero (you)",
+    q_hero:"What is the hero's equity?", check:"Check", next:"Next →",
+    r_yours:"Your guess", r_actual:"Actual",
+    v_perfect:"Spot on! 🎯", v_great:"Great!", v_good:"Close", v_miss:"Off",
+    src_bank:"spot from the real-hands bank", src_rand:"random deal (exhaustive calc)",
+    computing:"Computing equity…", mode_bank:"· bank", mode_rand:"· random", mode_mix:"· mix" }
+};
+let LANG = localStorage.getItem('eq_lang') || 'ru';
+
+/* ---------------- Settings ---------------- */
+const S = JSON.parse(localStorage.getItem('eq_settings')||'null') || {mode:'mix', street:'all', tol:5};
+
+/* ---------------- Poker engine ---------------- */
+const RANKS='23456789TJQKA', SUITS='shdc';
+const FULLDECK=[]; for(const r of RANKS) for(const s of SUITS) FULLDECK.push(r+s);
+const rv = c => RANKS.indexOf(c[0])+2;
+const COMBO5of7=(function(){const out=[];for(let a=0;a<3;a++)for(let b=a+1;b<4;b++)for(let c=b+1;c<5;c++)for(let d=c+1;d<6;d++)for(let e=d+1;e<7;e++)out.push([a,b,c,d,e]);return out;})();
+
+function eval5(cs){
+  const r=cs.map(rv).sort((a,b)=>b-a);
+  const sameSuit=cs.every(c=>c[1]===cs[0][1]);
+  const cnt={}; r.forEach(x=>cnt[x]=(cnt[x]||0)+1);
+  const groups=Object.keys(cnt).map(k=>[cnt[k],+k]).sort((a,b)=>b[0]-a[0]||b[1]-a[1]);
+  let u=[...new Set(r)]; if(u.includes(14))u.push(1);
+  let sHigh=0; for(let i=0;i<=u.length-5;i++){ if(u[i]-u[i+4]===4){sHigh=u[i];break;} }
+  const kick=groups.filter(g=>g[0]===1).map(g=>g[1]);
+  let cat,tb;
+  if(sHigh&&sameSuit){cat=8;tb=[sHigh,0,0,0,0];}
+  else if(groups[0][0]===4){cat=7;tb=[groups[0][1],kick[0]||0,0,0,0];}
+  else if(groups[0][0]===3&&groups[1]&&groups[1][0]>=2){cat=6;tb=[groups[0][1],groups[1][1],0,0,0];}
+  else if(sameSuit){cat=5;tb=[r[0],r[1],r[2],r[3],r[4]];}
+  else if(sHigh){cat=4;tb=[sHigh,0,0,0,0];}
+  else if(groups[0][0]===3){cat=3;tb=[groups[0][1],kick[0]||0,kick[1]||0,0,0];}
+  else if(groups[0][0]===2&&groups[1]&&groups[1][0]===2){cat=2;tb=[groups[0][1],groups[1][1],kick[0]||0,0,0];}
+  else if(groups[0][0]===2){cat=1;tb=[groups[0][1],kick[0]||0,kick[1]||0,kick[2]||0,0];}
+  else {cat=0;tb=[r[0],r[1],r[2],r[3],r[4]];}
+  let sc=cat; for(let i=0;i<5;i++) sc=sc*15+tb[i];
+  return sc;
+}
+function eval7(cards){ let best=0; for(const idx of COMBO5of7){ const s=eval5([cards[idx[0]],cards[idx[1]],cards[idx[2]],cards[idx[3]],cards[idx[4]]]); if(s>best)best=s; } return best; }
+
+function equity(hero,villain,board){
+  const dead=new Set([...hero,...villain,...board]);
+  const deck=FULLDECK.filter(c=>!dead.has(c));
+  const need=5-board.length;
+  let win=0,tie=0,tot=0;
+  const score=(comp)=>{ const b=board.concat(comp); const h=eval7(b.concat(hero)),v=eval7(b.concat(villain));
+    if(h>v)win++; else if(h<v); else tie++; tot++; };
+  if(need<=0){ score([]); }
+  else if(need===1){ for(const c of deck) score([c]); }
+  else if(need===2){ for(let i=0;i<deck.length;i++)for(let j=i+1;j<deck.length;j++) score([deck[i],deck[j]]); }
+  else { const N=15000; for(let n=0;n<N;n++){ const d=deck.slice(); const comp=[]; for(let k=0;k<need;k++){ const x=Math.floor(Math.random()*d.length); comp.push(d[x]); d.splice(x,1);} score(comp);} }
+  return (win+tie/2)/tot*100;
+}
+
+/* ---------------- Scenario provider ---------------- */
+const BANK = window.SCENARIOS || [];
+function randInt(n){return Math.floor(Math.random()*n);}
+function pickBank(){
+  let pool=BANK;
+  if(S.street!=='all') pool=BANK.filter(x=>x.s===S.street);
+  if(!pool.length) pool=BANK;
+  const x=pool[randInt(pool.length)];
+  return {board:x.b.slice(),hero:x.h.slice(),villain:x.v.slice(),eq:x.e,src:'bank'};
+}
+function dealRandom(){
+  const d=FULLDECK.slice();
+  const draw=()=>{ const i=randInt(d.length); return d.splice(i,1)[0]; };
+  const hero=[draw(),draw()], villain=[draw(),draw()];
+  let street=S.street;
+  if(street==='all') street=['preflop','flop','flop','turn','turn'][randInt(5)]; // bias to flop/turn
+  const nb={preflop:0,flop:3,turn:4}[street];
+  const board=[]; for(let k=0;k<nb;k++) board.push(draw());
+  return {board,hero,villain,eq:null,src:'rand'};
+}
+function nextSpot(){
+  let useBank;
+  if(S.mode==='bank') useBank=true;
+  else if(S.mode==='rand') useBank=false;
+  else useBank=Math.random()<0.65; // mix
+  if(useBank && BANK.length) return pickBank();
+  return dealRandom();
+}
+
+/* ---------------- Card rendering ---------------- */
+const GLYPH={s:'♠',h:'♥',d:'♦',c:'♣'};
+function cardEl(card,lg){
+  const el=document.createElement('div');
+  const red=(card[1]==='h'||card[1]==='d');
+  el.className='card'+(lg?' lg':'')+(red?' red':' black');
+  const rank=card[0]==='T'?'10':card[0];
+  el.innerHTML=`<div class="r">${rank}</div><div class="s">${GLYPH[card[1]]}</div>`;
+  return el;
+}
+function renderHand(elId,cards){ const e=document.getElementById(elId); e.innerHTML=''; cards.forEach(c=>e.appendChild(cardEl(c,true))); }
+function renderBoard(cards){ const e=document.getElementById('board'); e.innerHTML='';
+  cards.forEach(c=>e.appendChild(cardEl(c,false)));
+  for(let i=cards.length;i<5;i++){ const s=document.createElement('div'); s.className='slot'; e.appendChild(s);} }
+
+/* ---------------- Stats ---------------- */
+let STATS = JSON.parse(localStorage.getItem('eq_stats')||'null') || {hands:0,sumErr:0,correct:0,streak:0,best:0};
+function saveStats(){ const j=JSON.stringify(STATS); localStorage.setItem('eq_stats',j);
+  try{ tg && tg.CloudStorage && tg.CloudStorage.setItem('eq_stats',j); }catch(e){} }
+function renderStats(){
+  document.getElementById('stHands').textContent=STATS.hands;
+  document.getElementById('stAcc').textContent=STATS.hands?Math.round(STATS.correct/STATS.hands*100)+'%':'—';
+  document.getElementById('stErr').textContent=STATS.hands?(STATS.sumErr/STATS.hands).toFixed(1):'—';
+  document.getElementById('stStreak').textContent=STATS.streak;
+}
+
+/* ---------------- Game flow ---------------- */
+let cur=null, curEq=null;
+function tr(k){return I18N[LANG][k];}
+function applyLang(){
+  document.documentElement.lang=LANG;
+  document.querySelectorAll('[data-i]').forEach(el=>{ const k=el.getAttribute('data-i'); if(I18N[LANG][k]!==undefined) el.textContent=I18N[LANG][k]; });
+  document.getElementById('langBtn').textContent = LANG==='ru'?'EN':'RU';
+  document.getElementById('modeLabel').textContent = tr('mode_'+S.mode);
+  document.getElementById('poolInfo').textContent = `${BANK.length} ${LANG==='ru'?'спотов в базе':'spots in bank'}`;
+}
+function newRound(){
+  document.getElementById('askPanel').classList.remove('hidden');
+  document.getElementById('resultPanel').classList.add('hidden');
+  document.getElementById('villainEq').textContent='';
+  document.getElementById('heroEq').textContent='';
+  document.getElementById('slider').value=50;
+  document.getElementById('guessVal').textContent=50;
+  cur=nextSpot(); curEq=cur.eq;
+  renderHand('villainHand',cur.villain);
+  renderHand('heroHand',cur.hero);
+  renderBoard(cur.board);
+  document.getElementById('srcNote').textContent = cur.src==='bank'?tr('src_bank'):tr('src_rand');
+}
+function doCheck(){
+  const guess=+document.getElementById('slider').value;
+  const btn=document.getElementById('checkBtn');
+  const finish=(actual)=>{
+    const err=Math.abs(guess-actual);
+    const ok=err<=S.tol;
+    STATS.hands++; STATS.sumErr+=err; if(ok){STATS.correct++; STATS.streak++; STATS.best=Math.max(STATS.best,STATS.streak);} else STATS.streak=0;
+    saveStats(); renderStats();
+    haptic(ok?'success':'error');
+    // reveal
+    document.getElementById('heroEq').textContent=actual.toFixed(1)+'%';
+    document.getElementById('villainEq').textContent=(100-actual).toFixed(1)+'%';
+    let vk= err<=1?'v_perfect':err<=S.tol?'v_great':err<=S.tol*2?'v_good':'v_miss';
+    const vd=document.getElementById('verdict'); vd.textContent=tr(vk);
+    vd.style.color = err<=S.tol?'var(--good)':err<=S.tol*2?'var(--warn)':'var(--bad)';
+    const pill=document.getElementById('errPill'); pill.textContent=(LANG==='ru'?'ошибка ':'error ')+err.toFixed(1)+'%';
+    pill.style.background = err<=S.tol?'#1c4d33':err<=S.tol*2?'#4d3d14':'#4d1f1f';
+    pill.style.color = err<=S.tol?'var(--good)':err<=S.tol*2?'var(--warn)':'var(--bad)';
+    document.getElementById('rYours').textContent=guess+'%';
+    document.getElementById('rActual').textContent=actual.toFixed(1)+'%';
+    document.getElementById('askPanel').classList.add('hidden');
+    document.getElementById('resultPanel').classList.remove('hidden');
+    btn.disabled=false; btn.innerHTML=tr('check');
+  };
+  if(curEq!=null){ finish(curEq); }
+  else { // live compute
+    btn.disabled=true; btn.innerHTML='<span class="spin"></span>'+tr('computing');
+    setTimeout(()=>{ const a=equity(cur.hero,cur.villain,cur.board); finish(a); },30);
+  }
+}
+
+/* ---------------- Settings UI ---------------- */
+function syncSeg(id,val){ document.querySelectorAll('#'+id+' button').forEach(b=>b.classList.toggle('active',b.dataset.v===String(val))); }
+function bindSeg(id,key,after){ document.querySelectorAll('#'+id+' button').forEach(b=>b.onclick=()=>{ S[key]=isNaN(+b.dataset.v)?b.dataset.v:+b.dataset.v; localStorage.setItem('eq_settings',JSON.stringify(S)); syncSeg(id,S[key]); if(after)after(); }); }
+
+/* ---------------- Init ---------------- */
+document.getElementById('slider').addEventListener('input',e=>document.getElementById('guessVal').textContent=e.target.value);
+document.getElementById('checkBtn').onclick=doCheck;
+document.getElementById('nextBtn').onclick=newRound;
+document.getElementById('langBtn').onclick=()=>{ LANG=LANG==='ru'?'en':'ru'; localStorage.setItem('eq_lang',LANG); applyLang(); rebuildPresets(); };
+document.getElementById('setBtn').onclick=()=>document.getElementById('settings').classList.toggle('open');
+document.getElementById('resetStats').onclick=()=>{ STATS={hands:0,sumErr:0,correct:0,streak:0,best:0}; saveStats(); renderStats(); };
+
+function rebuildPresets(){ const p=document.getElementById('presets'); p.innerHTML='';
+  [25,33,50,67,75].forEach(v=>{ const b=document.createElement('button'); b.textContent=v+'%';
+    b.onclick=()=>{ document.getElementById('slider').value=v; document.getElementById('guessVal').textContent=v; }; p.appendChild(b); }); }
+
+bindSeg('segMode','mode',()=>{ document.getElementById('modeLabel').textContent=tr('mode_'+S.mode); newRound(); });
+bindSeg('segStreet','street',newRound);
+bindSeg('segTol','tol');
+syncSeg('segMode',S.mode); syncSeg('segStreet',S.street); syncSeg('segTol',S.tol);
+
+applyLang(); rebuildPresets(); renderStats(); newRound();
+</script>
+</body>
+</html>
